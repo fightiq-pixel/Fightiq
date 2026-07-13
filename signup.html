@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign Up — FightIQ</title>
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
+  .auth-card { width: 100%; max-width: 400px; }
+  .auth-head { text-align: center; margin-bottom: var(--space-5); }
+  .auth-head h1 { font-size: 30px; margin-top: var(--space-2); }
+  .divider {
+    display: flex; align-items: center; gap: var(--space-3); margin: var(--space-4) 0;
+    color: var(--text-dim); font-family: var(--font-mono); font-size: 12px;
+  }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .google-btn svg { width: 18px; height: 18px; }
+  .auth-foot { text-align: center; margin-top: var(--space-4); font-size: 14px; color: var(--text-secondary); }
+  .auth-foot a { color: var(--accent); font-weight: 600; }
+  .top-error, .top-success {
+    font-size: 13px; padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: var(--space-3); display: none;
+  }
+  .top-error { background: var(--accent-dim); border: 1px solid var(--accent); color: #ffb3b3; }
+  .top-success { background: #0d2a17; border: 1px solid #1f8a4c; color: #a3f0c1; }
+  .hint { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-head">
+      <a href="index.html" class="logo" style="justify-content:center;"><span class="logo-mark">/</span>FIGHTIQ</a>
+      <h1 class="display">Create your account</h1>
+      <p class="text-secondary mt-1">Start tracking your technique.</p>
+    </div>
+
+    <div class="top-error" id="errorBox"></div>
+    <div class="top-success" id="successBox"></div>
+
+    <button class="btn btn-secondary btn-block google-btn" id="googleBtn">
+      <svg viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.8v3.6h5c-.2 1.3-1.6 3.8-5 3.8-3 0-5.5-2.5-5.5-5.6S9 7 12 7c1.7 0 2.9.7 3.5 1.3l2.4-2.3C16.4 4.4 14.4 3.5 12 3.5 6.9 3.5 2.8 7.6 2.8 12.6S6.9 21.7 12 21.7c6.9 0 9.5-4.8 9.5-7.3 0-.5 0-.9-.1-1.3H12z"/></svg>
+      Continue with Google
+    </button>
+
+    <div class="divider">OR</div>
+
+    <form id="signupForm">
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" required minlength="8" autocomplete="new-password">
+        <div class="hint">At least 8 characters.</div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="submitBtn" style="margin-top:12px;">Create Account</button>
+    </form>
+
+    <p class="auth-foot">Already have an account? <a href="login.html">Log in</a></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-client.js"></script>
+<script>
+  const errorBox = document.getElementById('errorBox');
+  const successBox = document.getElementById('successBox');
+  function showError(msg) { errorBox.textContent = msg; errorBox.style.display = 'block'; successBox.style.display = 'none'; }
+  function showSuccess(msg) { successBox.textContent = msg; successBox.style.display = 'block'; errorBox.style.display = 'none'; }
+
+  document.getElementById('signupForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Creating account...';
+
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    const { data, error } = await fiqSignUp(email, password);
+
+    if (error) {
+      showError(error.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Create Account';
+      return;
+    }
+
+    if (data.session) {
+      window.location.href = 'dashboard.html';
+    } else {
+      showSuccess('Check your email to confirm your account, then log in.');
+      submitBtn.textContent = 'Create Account';
+      submitBtn.disabled = false;
+      document.getElementById('signupForm').reset();
+    }
+  });
+
+  document.getElementById('googleBtn').addEventListener('click', async () => {
+    const { error } = await fiqSignInWithGoogle();
+    if (error) showError(error.message);
+  });
+</script>
+
+</body>
+</html>

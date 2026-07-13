@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — FightIQ</title>
+<link rel="stylesheet" href="css/styles.css">
+<style>
+  .page { padding: var(--space-5) 0 var(--space-7); }
+  .welcome-row { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-5); }
+  .welcome-row h1 { font-size: clamp(28px, 5vw, 40px); margin-top: var(--space-1); }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); margin-bottom: var(--space-5); }
+
+  .big-score-card { grid-column: span 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .big-score-num { font-family: var(--font-display); font-size: 64px; color: var(--accent); line-height: 1; margin-top: var(--space-2); }
+  .big-score-grade { font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary); margin-top: var(--space-2); }
+
+  .section-title { font-family: var(--font-display); font-size: 22px; margin-bottom: var(--space-3); display:flex; justify-content:space-between; align-items:center; }
+
+  .analysis-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--space-3) 0; border-bottom: 1px solid var(--line);
+  }
+  .analysis-row:last-child { border-bottom: none; }
+  .analysis-left { display: flex; align-items: center; gap: var(--space-3); }
+  .analysis-score { font-family: var(--font-display); font-size: 26px; width: 56px; text-align:center; }
+  .analysis-meta .date { font-size: 13px; color: var(--text-dim); font-family: var(--font-mono); }
+  .analysis-meta .grade { font-size: 15px; margin-top: 2px; }
+  .status-pill {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 20px; border: 1px solid var(--line); color: var(--text-secondary);
+  }
+  .status-pill.complete { border-color: #1f8a4c; color: #6de392; }
+  .status-pill.processing { border-color: var(--accent); color: #ff8080; }
+
+  .empty-state { text-align: center; padding: var(--space-6) var(--space-3); color: var(--text-secondary); }
+  .empty-state a { color: var(--accent); font-weight: 600; }
+
+  @media (max-width: 768px) { .grid-3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="dashboard.html" class="logo"><span class="logo-mark">/</span>FIGHTIQ</a>
+    <div class="flex gap-3 items-center">
+      <a href="history.html" class="btn btn-secondary" style="padding:10px 16px;">History</a>
+      <a href="profile.html" class="btn btn-secondary" style="padding:10px 16px;">Profile</a>
+      <button id="logoutBtn" class="btn btn-secondary" style="padding:10px 16px;">Log Out</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page container">
+  <div class="welcome-row">
+    <div>
+      <span class="eyebrow">Dashboard</span>
+      <h1 class="display" id="welcomeHeading">Welcome back</h1>
+    </div>
+    <a href="upload.html" class="btn btn-primary">Analyze New Video</a>
+  </div>
+
+  <div class="grid-3">
+    <div class="card big-score-card corner-tape">
+      <span class="score-tally-label">Latest Score</span>
+      <div class="big-score-num" id="latestScore">—</div>
+      <div class="big-score-grade" id="latestGrade">No analyses yet</div>
+    </div>
+    <div class="card big-score-card corner-tape">
+      <span class="score-tally-label">Personal Best</span>
+      <div class="big-score-num" id="bestScore">—</div>
+      <div class="big-score-grade" id="bestDate">—</div>
+    </div>
+    <div class="card big-score-card corner-tape">
+      <span class="score-tally-label">Average Score</span>
+      <div class="big-score-num" id="avgScore">—</div>
+      <div class="big-score-grade" id="totalCount">0 analyses</div>
+    </div>
+  </div>
+
+  <div class="section-title">
+    Recent Analyses
+    <a href="history.html" style="font-family: var(--font-body); font-size: 14px; color: var(--text-secondary); font-weight:500;">View all →</a>
+  </div>
+  <div class="card" id="recentList">
+    <div class="empty-state">Loading...</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-client.js"></script>
+<script>
+(async function () {
+  const session = await fiqRequireAuth();
+  if (!session) return;
+
+  const user = session.user;
+
+  // Load profile for greeting
+  const { data: profile } = await supabaseClient
+    .from('profiles')
+    .select('username')
+    .eq('id', user.id)
+    .single();
+
+  document.getElementById('welcomeHeading').textContent =
+    'Welcome back' + (profile && profile.username ? ', ' + profile.username : '');
+
+  // Load analyses
+  const { data: analyses, error } = await supabaseClient
+    .from('analyses')
+    .select('id, overall_score, overall_grade, status, created_at')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false });
+
+  const listEl = document.getElementById('recentList');
+
+  if (error || !analyses || analyses.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">No analyses yet. <a href="upload.html">Upload your first video</a> to get scored.</div>';
+    return;
+  }
+
+  const completed = analyses.filter(a => a.status === 'complete' && a.overall_score != null);
+
+  if (completed.length > 0) {
+    document.getElementById('latestScore').textContent = Math.round(completed[0].overall_score);
+    document.getElementById('latestGrade').textContent = completed[0].overall_grade || '';
+
+    const best = completed.reduce((a, b) => (b.overall_score > a.overall_score ? b : a));
+    document.getElementById('bestScore').textContent = Math.round(best.overall_score);
+    document.getElementById('bestDate').textContent = new Date(best.created_at).toLocaleDateString();
+
+    const avg = completed.reduce((sum, a) => sum + a.overall_score, 0) / completed.length;
+    document.getElementById('avgScore').textContent = Math.round(avg);
+    document.getElementById('totalCount').textContent = completed.length + ' analyses';
+  }
+
+  listEl.innerHTML = analyses.slice(0, 5).map(a => `
+    <div class="analysis-row">
+      <div class="analysis-left">
+        <div class="analysis-score">${a.overall_score != null ? Math.round(a.overall_score) : '—'}</div>
+        <div class="analysis-meta">
+          <div class="date">${new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+          <div class="grade">${a.overall_grade || 'Pending'}</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="status-pill ${a.status}">${a.status}</span>
+        ${a.status === 'complete' ? `<a href="results.html?id=${a.id}" class="btn btn-secondary" style="padding:8px 14px;">View</a>` : ''}
+      </div>
+    </div>
+  `).join('');
+})();
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await fiqSignOut();
+  window.location.href = 'index.html';
+});
+</script>
+
+</body>
+</html>
